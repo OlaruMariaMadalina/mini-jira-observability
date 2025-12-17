@@ -1,0 +1,33 @@
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environment folders (non-uv)
+.venv/
+venv/
+
+# Astral/uv cache (SAFE to ignore)
+.uv/
+
+# VSCode / JetBrains
+.vscode/
+.idea/
+
+# Local environment files
+.env
+.env.*
+*.env
+
+# SQLite (if you generate one locally)
+*.sqlite3
+
+# Docker overlays
+*.log
+tmp/
+dist/
+
+# Vault local agent tokens / dev data
+vault-agent/
+vault-data/
