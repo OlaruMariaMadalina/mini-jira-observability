@@ -33,7 +33,7 @@ class RabbitConsumer:
         
         exchange_type = aio_pika.ExchangeType.TOPIC
         self._exchange = await self._channel.declare_exchange(
-            self._settings.RABBIT_QUEUE_NAME,
+            self._settings.RABBIT_EXCHANGE_NAME,
             exchange_type,
         )
         
@@ -83,38 +83,38 @@ class RabbitConsumer:
                 
     async def _handle_message(self, message: aio_pika.IncomingMessage) -> None:
 
-                ctx = extract(message.headers or {})
+        ctx = extract(message.headers or {})
 
-                with tracer.start_as_current_span("rabbitmq.consume", context=ctx) as span:
-                    async with message.process():
-                        body_text = message.body.decode("utf-8", errors="replace")
-                        
-                        try:
-                            envelope = json.loads(body_text)
-                        except json.JSONDecodeError:
-                            logger.warning("Invalid JSON message body: %s", body_text)
-                            return
+        with tracer.start_as_current_span("rabbitmq.consume", context=ctx) as span:
+            async with message.process():
+                body_text = message.body.decode("utf-8", errors="replace")
+                
+                try:
+                    envelope = json.loads(body_text)
+                except json.JSONDecodeError:
+                    logger.warning("Invalid JSON message body: %s", body_text)
+                    return
 
-                        created_at_raw = envelope.get("created_at")
-                        queue_latency_ms = None
-                        if created_at_raw:
-                            created_at = datetime.fromisoformat(created_at_raw)
-                            now = datetime.now(timezone.utc)
-                            queue_latency_ms = int((now - created_at).total_seconds() * 1000)
-                            
-                        span.set_attribute("messaging.system", "rabbitmq")
-                        span.set_attribute("messaging.operation", "process")
-                        span.set_attribute("event.type", envelope.get("type"))
-                        span.set_attribute("event.version", envelope.get("version"))
+                created_at_raw = envelope.get("created_at")
+                queue_latency_ms = None
+                if created_at_raw:
+                    created_at = datetime.fromisoformat(created_at_raw)
+                    now = datetime.now(timezone.utc)
+                    queue_latency_ms = int((now - created_at).total_seconds() * 1000)
+                    
+                span.set_attribute("messaging.system", "rabbitmq")
+                span.set_attribute("messaging.operation", "process")
+                span.set_attribute("event.type", envelope.get("type"))
+                span.set_attribute("event.version", envelope.get("version"))
 
-                        if envelope.get("id"):
-                            span.set_attribute("event.id", envelope.get("id"))
-                        if queue_latency_ms is not None:
-                            span.set_attribute("queue.latency_ms", queue_latency_ms)
+                if envelope.get("id"):
+                    span.set_attribute("event.id", envelope.get("id"))
+                if queue_latency_ms is not None:
+                    span.set_attribute("queue.latency_ms", queue_latency_ms)
 
-                        logger.info(
-                            "[consumer] id=%s type=%s latency_ms=%s",
-                            envelope.get("id"),
-                            envelope.get("type"),
-                            queue_latency_ms,
-                        )
+                logger.info(
+                    "[consumer] id=%s type=%s latency_ms=%s",
+                    envelope.get("id"),
+                    envelope.get("type"),
+                    queue_latency_ms,
+                )

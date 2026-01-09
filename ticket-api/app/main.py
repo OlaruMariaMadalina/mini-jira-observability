@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, Query, Request, Response
 import logging
 from contextlib import asynccontextmanager
 
@@ -7,6 +7,7 @@ from .telemetry import configure_tracing
 from .config import settings
 from .rabbit_client import RabbitClient
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
 
 
 logger = logging.getLogger(__name__)
@@ -59,3 +60,7 @@ async def send(
     await app.state.rabbit.publish_event(routing_key=routing_key, data=payload)
     
     return {"status": "sent", "routing_key": routing_key}
+
+@app.get("/metrics")
+def metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
